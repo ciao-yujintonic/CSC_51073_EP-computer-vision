@@ -9,12 +9,12 @@ ALPHA = 0.6  # smoothing weight of the newest corner positions (1 = no smoothing
 RANSAC_PX = 3.0  # reprojection error (px) above which a corner is treated as an outlier
 
 
-class ZoneTracker:
-    """Tracks one zone (its markers) and converts between image pixels and paper millimetres."""
+class SheetTracker:
+    """Tracks the whole sheet and converts between image pixels and paper millimetres."""
 
-    def __init__(self, ids, zone_center):
-        self.ids = list(ids)  # marker ids around this zone
-        self.center = zone_center  # zone center in paper mm (must lie inside the detected markers' hull)
+    def __init__(self):
+        self.ids = list(L.SHEET_IDS)
+        self.center = L.SHEET_C  # detected markers must surround the sheet center
         self.smoothed = {}  # id -> (4, 2) smoothed image corners
         self.H = None  # paper (mm) -> image (px), None = zone not tracked
         self.H_inv = None  # image (px) -> paper (mm)

@@ -29,14 +29,18 @@ def main():
     # 2) optional guides (gray, thin) + a 50 mm bar to check the printed scale
     if DRAW_GUIDES:
         gray, t = 150, 3
+        mx0, my0, mx1, my1 = L.MENU_RECT
+        cv2.rectangle(sheet, (px(mx0), px(my0)), (px(mx1), px(my1)), gray, t)
+        cv2.putText(sheet, "CHORD SELECTION", (px(mx0 + 4), px(my0 + 8)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.0, gray, 2)
         c = (px(L.DONUT_C[0]), px(L.DONUT_C[1]))
         cv2.circle(sheet, c, px(L.OUTER_R), gray, t)
         cv2.circle(sheet, c, px(L.OUTER_R * L.INNER_RATIO), gray, t)
         x0, y0 = px(L.RECT_C[0] - L.RECT_W / 2), px(L.RECT_C[1] - L.RECT_H / 2)
         x1, y1 = px(L.RECT_C[0] + L.RECT_W / 2), px(L.RECT_C[1] + L.RECT_H / 2)
         cv2.rectangle(sheet, (x0, y0), (x1, y1), gray, t)
-    cv2.line(sheet, (px(15), px(202)), (px(65), px(202)), 0, 3)
-    cv2.putText(sheet, "50 mm", (px(68), px(203.5)), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 0, 2)
+    cv2.line(sheet, (px(153), px(178)), (px(203), px(178)), 0, 3)
+    cv2.putText(sheet, "50 mm", (px(173), px(183)), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 0, 2)
 
     # 3) save: PNG for checking, PDF with the exact A4 size for printing
     OUT_DIR.mkdir(exist_ok=True)

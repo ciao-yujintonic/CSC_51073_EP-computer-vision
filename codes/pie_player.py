@@ -18,9 +18,9 @@ CHORDS = [("C", (261.63, 329.63, 392.00)),  # C major: C4 E4 G4
 N_SECTORS = len(CHORDS)  # pie pieces (= number of chords of the song)
 CIRCLE_CX = 0.28  # donut center x as a fraction of W (moved to the left)
 STRUM_RECT = (0.62, 0.15, 0.95, 0.85)  # strum zone (x0, y0, x1, y1) as fractions of (W, H)
-V_MIN = 0.5  # stroke speed (frame-heights / s) needed to trigger a strum
-V_MAX = 2.5  # speed at which the volume is maximal
-VOL_MIN = 0.15  # volume of the softest strum
+V_MIN = 0.5  # stroke speed (strum-zone heights / s) needed to trigger a strum
+V_MAX = 5.0  # speed at which the volume is maximal
+VOL_MIN = 0.1  # volume of the softest strum
 
 
 # P-1. make_chord  # Input: freqs (tuple of Hz), duration (s) / Output: float32 wave (N,) in [-1, 1]
@@ -100,28 +100,54 @@ def draw_strum_zone(frame, rect, active, volume):  # active: a hand is inside / 
 
 # P-6. StrumDetector: vertical speed of the fingertip -> volume
 class StrumDetector:
-    def __init__(self):
-        self.prev_y = None  # previous normalized fingertip y (0..1), None if no hand in the zone
-        self.prev_t = None  # previous timestamp (s)
-        self.armed = True  # True when a new stroke may trigger (re-armed once the hand slows down)
+    # Wait briefly for acceleration rather than using the threshold-crossing speed.
+    ATTACK_WINDOW = 0.06
+    MAX_SAMPLE_GAP = 0.2
 
-    # Input: y (normalized tip y or None), t (s) / Output: volume in [VOL_MIN, 1] on a new stroke, else None
+    def __init__(self):
+        self.prev_y = None
+        self.prev_t = None
+        self.armed = True
+        self.attack_start = None
+        self.peak_speed = 0.0
+        self.last_speed = 0.0
+
+    def _finish_attack(self):
+        self.last_speed = self.peak_speed
+        level = np.clip((self.peak_speed - V_MIN) / (V_MAX - V_MIN), 0.0, 1.0)
+        # Even decibel steps: -20 dB for the softest stroke, 0 dB for the hardest.
+        volume = float(VOL_MIN ** (1.0 - level))
+        self.attack_start = None
+        return volume
+
     def update(self, y, t):
-        if y is None:  # hand left the zone
-            self.prev_y = None
+        if y is None:
+            # Preserve quick strokes that leave the rectangle during the attack.
+            volume = self._finish_attack() if self.attack_start is not None else None
+            self.prev_y = self.prev_t = None
+            self.armed = True
+            return volume
+        if self.prev_t is not None and t <= self.prev_t:
+            return None
+        if self.prev_t is None or t - self.prev_t > self.MAX_SAMPLE_GAP:
+            self.prev_y, self.prev_t = y, t
+            self.attack_start = None
             self.armed = True
             return None
-        volume = None
-        if self.prev_y is not None and t > self.prev_t:
-            speed = abs(y - self.prev_y) / (t - self.prev_t)  # frame-heights per second, up or down
-            if speed < V_MIN:
-                self.armed = True
-            elif self.armed:  # fast enough and not already triggered by this stroke
-                level = min((speed - V_MIN) / (V_MAX - V_MIN), 1.0)
-                volume = VOL_MIN + (1 - VOL_MIN) * level
-                self.armed = False
+
+        speed = abs(y - self.prev_y) / (t - self.prev_t)
         self.prev_y, self.prev_t = y, t
-        return volume
+        if self.attack_start is not None:
+            self.peak_speed = max(self.peak_speed, speed)
+            if t - self.attack_start >= self.ATTACK_WINDOW:
+                return self._finish_attack()
+        elif speed < V_MIN * 0.5:
+            self.armed = True
+        elif speed >= V_MIN and self.armed:
+            self.attack_start = t
+            self.peak_speed = speed
+            self.armed = False
+        return None
 
 
 # ============================================================
@@ -157,7 +183,7 @@ def main():
             for hand in result.hand_landmarks:
                 tip = hand[HandLandmark.INDEX_FINGER_TIP]
                 if in_rect(to_pixel(tip, W, H), rect):
-                    strum_y = tip.y
+                    strum_y = (tip.y * H - rect[1]) / (rect[3] - rect[1])
                     break
             volume = strum.update(strum_y, time.monotonic())
             if volume is not None and hover >= 0:  # a stroke while a chord is held -> play it at that volume

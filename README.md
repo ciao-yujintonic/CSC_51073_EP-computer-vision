@@ -12,6 +12,50 @@
 
 ## Overview
 
+### Running the current paper player
+
+```bash
+uv sync
+uv run python codes/paper_player.py --camera 0
+```
+
+Print `print/markers_a4.pdf` on landscape A4 at 100% scale. The current
+sheet uses 12 ArUco markers, each 12 mm wide, around the paper border, shared by the chord
+circle and the STRUM rectangle. Reprint the sheet after updating from the
+older per-zone or 18 mm border-marker layouts; their marker positions are incompatible.
+Keep the paper flat and its border visible. Tracking needs at least three
+markers whose centers surround the sheet center. Brief occlusions retain
+the last transform for up to 15 frames.
+
+Hold one index fingertip over a chord sector and move the other index
+finger vertically inside STRUM to play. Faster strokes produce higher volume.
+The detector measures peak speed over a 60 ms attack window, mapping 0.5 to
+5.0 zone-heights/second to -20 to 0 dB gain. A stroke leaving the zone finishes
+its attack early. Slow down below 0.25 zone-heights/second or leave the zone
+to re-arm. The `Last strum` overlay reports the applied gain and measured speed;
+it describes each new note, not continuous volume changes to a ringing note.
+Press `q` to quit; number keys `1` through `9` select camera indices 0 through 8.
+Use `uv run python codes/detect_markers.py --probe` to find available cameras.
+Regenerate the print files with `uv run python codes/generate_markers.py`
+after changing `codes/layout.py`.
+
+The circle starts with C, D, and E. The chord selection panel is always visible
+in its dedicated top area, above the circle and STRUM rectangle. Point your
+index fingertip at a root in the first row and pinch, release, then select a
+chord type in the second row. Pinch `ADD` to append the selected chord; the
+circle divides into equal sectors automatically.
+Release both hands' pinches between selections. After tracking loss, open your
+fingers before selecting again. A green button border shows the current target.
+
+The menu supports all 12 chromatic roots and major, minor, 7, maj7, m7, sus2,
+sus4, dim, and aug chords. Duplicate chords are ignored, and the circle holds
+up to 12 chords. The lower playing areas remain usable while the panel is visible.
+Additions last until the program exits. Reprint the updated sheet for the smaller
+markers and new playing-area positions.
+
+The sections below describe the broader project concept; pinch-to-remove
+interactions are not implemented yet.
+
 The **Hand-Tracked Radial Chord Instrument** is an interactive musical system that allows users to select and play chords using hand gestures captured by a camera.
 
 Two radial menus are displayed over the live camera feed:

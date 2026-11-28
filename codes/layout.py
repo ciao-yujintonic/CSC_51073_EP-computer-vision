@@ -1,4 +1,3 @@
-import math
 import cv2
 
 # Physical layout of the printed sheet. All lengths in millimetres.
@@ -7,43 +6,35 @@ import cv2
 
 ARUCO_DICT = cv2.aruco.DICT_4X4_50
 SHEET_W, SHEET_H = 297, 210  # A4 landscape
-MARKER = 18  # marker side (outer edge of the black border)
-CLEARANCE = 5  # white gap between a zone and the nearest marker edge (must stay >= 1 marker bit = MARKER/6 = 3)
+MARKER = 12  # marker side (outer edge of the black border)
+EDGE_MARGIN = 8  # white paper between the sheet edge and marker border
+SHEET_C = (SHEET_W / 2, SHEET_H / 2)
+
+MENU_RECT = (29, 28, 267, 86)  # reserved top panel, separate from playing areas
 
 # Donut zone (blank circle on paper; the safe zone and the pie pieces are drawn on screen)
-DONUT_C = (92, 105)  # center
-OUTER_R = 66
+DONUT_C = (96, 137)  # center
+OUTER_R = 48
 INNER_RATIO = 0.4  # safe zone radius = INNER_RATIO * OUTER_R
-N_DONUT_MARKERS = 6
 
 # Strum zone
-RECT_C = (237, 105)  # center
-RECT_W, RECT_H = 50, 130
+RECT_C = (237, 137)  # center
+RECT_W, RECT_H = 50, 96
 
 
-def donut_marker_centers():  # 6 markers on a ring around the donut, starting at 12 o'clock, clockwise
-    h = MARKER / 2
-    pts = []
-    for k in range(N_DONUT_MARKERS):
-        a = math.radians(90 - 360 * k / N_DONUT_MARKERS)
-        c, s = math.cos(a), math.sin(a)
-        d = OUTER_R + CLEARANCE + h * (abs(c) + abs(s))  # axis-aligned square: keep the same clearance in every direction
-        pts.append((DONUT_C[0] + d * c, DONUT_C[1] - d * s))
-    return pts
+def border_marker_centers():
+    """Five markers on each horizontal edge, plus one on each side."""
+    inset = EDGE_MARGIN + MARKER / 2
+    xs = [inset + k * (SHEET_W - 2 * inset) / 4 for k in range(5)]
+    return ([(x, inset) for x in xs]
+            + [(SHEET_W - inset, SHEET_H / 2)]
+            + [(x, SHEET_H - inset) for x in reversed(xs)]
+            + [(inset, SHEET_H / 2)])
 
 
-def rect_marker_centers():  # 4 corners + 2 long-side midpoints
-    h = MARKER / 2
-    dx = RECT_W / 2 + CLEARANCE + h
-    dy = RECT_H / 2 + CLEARANCE + h
-    offsets = [(-dx, -dy), (dx, -dy), (dx, 0), (dx, dy), (-dx, dy), (-dx, 0)]
-    return [(RECT_C[0] + ox, RECT_C[1] + oy) for ox, oy in offsets]
-
-
-# marker id -> center (mm). Donut ids 0..5, strum zone ids 6..11
-MARKERS = {i: c for i, c in enumerate(donut_marker_centers() + rect_marker_centers())}
-DONUT_IDS = range(0, N_DONUT_MARKERS)
-RECT_IDS = range(N_DONUT_MARKERS, N_DONUT_MARKERS + 6)
+# IDs 0..11 clockwise around the sheet, starting at the top-left.
+MARKERS = dict(enumerate(border_marker_centers()))
+SHEET_IDS = tuple(MARKERS)
 
 
 def marker_corners(marker_id):  # 4 corners (mm) in ArUco order: top-left, top-right, bottom-right, bottom-left

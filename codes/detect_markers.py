@@ -40,20 +40,15 @@ def detect_and_draw(frame, detector):
         cv2.aruco.drawDetectedMarkers(frame, [c.reshape(1, 4, 2) for c in found.values()],
                                       np.array(list(found), dtype=np.int32).reshape(-1, 1))
 
-    # per-zone count + average marker side in pixels (aim for >= 40 px for stable detection)
-    lines = []
-    for name, zone_ids in (("donut", L.DONUT_IDS), ("strum", L.RECT_IDS)):
-        n = sum(1 for i in zone_ids if i in found)
-        lines.append((f"{name}: {n}/{len(zone_ids)}", n))
+    # Show how many known border markers are visible.
+    n = sum(i in found for i in L.SHEET_IDS)
     sides = [np.linalg.norm(c - np.roll(c, 1, axis=0), axis=1).mean() for c in found.values()]
     side_text = f"marker side: {np.mean(sides):.0f}px" if sides else "marker side: -"
 
-    y = 30
-    for text, n in lines:
-        color = (0, 200, 0) if n >= 3 else (0, 0, 255)  # green if enough markers for a homography (>= 3)
-        cv2.putText(frame, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
-        y += 32
-    cv2.putText(frame, side_text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
+    color = (0, 200, 0) if n >= 3 else (0, 0, 255)
+    cv2.putText(frame, f"sheet: {n}/{len(L.SHEET_IDS)} markers", (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
+    cv2.putText(frame, side_text, (10, 62), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
     return found
 
 
