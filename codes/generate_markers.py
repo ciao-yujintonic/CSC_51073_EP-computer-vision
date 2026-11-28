@@ -39,6 +39,11 @@ def main():
         x0, y0 = px(L.RECT_C[0] - L.RECT_W / 2), px(L.RECT_C[1] - L.RECT_H / 2)
         x1, y1 = px(L.RECT_C[0] + L.RECT_W / 2), px(L.RECT_C[1] + L.RECT_H / 2)
         cv2.rectangle(sheet, (x0, y0), (x1, y1), gray, t)
+        mid = px(L.RECT_C[0])
+        cv2.line(sheet, (mid, y0), (mid, y1), gray, t)
+        for x, label in [(x0, "STRUM -1 OCT"), (mid, "STRUM ORIGINAL")]:
+            cv2.putText(sheet, label, (x + px(3), y0 + px(8)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, gray, 2)
     cv2.line(sheet, (px(153), px(178)), (px(203), px(178)), 0, 3)
     cv2.putText(sheet, "50 mm", (px(173), px(183)), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 0, 2)
 

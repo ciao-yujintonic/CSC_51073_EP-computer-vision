@@ -18,8 +18,8 @@ OUTER_R = 48
 INNER_RATIO = 0.4  # safe zone radius = INNER_RATIO * OUTER_R
 
 # Strum zone
-RECT_C = (237, 137)  # center
-RECT_W, RECT_H = 50, 96
+RECT_C = (212, 137)  # center
+RECT_W, RECT_H = 100, 96
 
 
 def border_marker_centers():

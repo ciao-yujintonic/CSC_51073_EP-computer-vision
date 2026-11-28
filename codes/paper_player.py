@@ -140,10 +140,14 @@ def draw_strum(
     if active:
         blend_fill(frame, poly(zone, corners), GREEN, 0.2)
     cv2.polylines(frame, [poly(zone, corners)], True, INK, 2)
-    tl = poly(zone, corners[:1])[0]
-    cv2.putText(
-        frame, "STRUM", (tl[0] + 10, tl[1] + 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, INK, 2
-    )
+    divider = poly(zone, [
+        (L.RECT_C[0], L.RECT_C[1] - L.RECT_H / 2),
+        (L.RECT_C[0], L.RECT_C[1] + L.RECT_H / 2),
+    ])
+    cv2.line(frame, tuple(divider[0]), tuple(divider[1]), INK, 2)
+    for offset, label in [(-L.RECT_W / 2 + 3, "STRUM -1 OCT"), (3, "STRUM ORIGINAL")]:
+        position = poly(zone, [(L.RECT_C[0] + offset, L.RECT_C[1] - L.RECT_H / 2 + 8)])[0]
+        cv2.putText(frame, label, tuple(position), cv2.FONT_HERSHEY_SIMPLEX, 0.5, INK, 1)
     (x0, y0), (x1, y1) = corners[0], corners[2]
     top = (
         y1 - 2 - volume * (L.RECT_H - 4)
@@ -169,17 +173,27 @@ def donut_sector(
     return -1
 
 
-def strum_y(
-    hands, W, H, zone
-):  # fingertip y inside the strum zone as 0 (top) .. 1 (bottom) of the rectangle, else None
+def strum_position(hands, W, H, zone):
+    """Return vertical position and octave for the strumming fingertip."""
     for hand in hands:
-        x, y = zone.to_paper(to_pixel(hand[HandLandmark.INDEX_FINGER_TIP], W, H))
-        t = (y - (L.RECT_C[1] - L.RECT_H / 2)) / L.RECT_H
-        if abs(x - L.RECT_C[0]) <= L.RECT_W / 2 and 0 <= t <= 1:
-            return float(
-                t
-            )  # in rect-heights, so StrumDetector speeds are rect-heights / s
+        point = zone.to_paper(to_pixel(hand[HandLandmark.INDEX_FINGER_TIP], W, H))
+        hit = strum_at(point)
+        if hit is not None:
+            return hit
+    return None, None
+
+
+def strum_at(point):
+    x, y = point
+    t = (y - (L.RECT_C[1] - L.RECT_H / 2)) / L.RECT_H
+    if abs(x - L.RECT_C[0]) <= L.RECT_W / 2 and 0 <= t <= 1:
+        return float(t), -1 if x < L.RECT_C[0] else 0
     return None
+
+
+def octave_waves(chord):
+    return {octave: make_chord(tuple(f * 2 ** octave for f in chord.frequencies))
+            for octave in (-1, 0)}
 
 
 # ============================================================
@@ -205,8 +219,9 @@ def main():
     menu = ChordMenu()
     pinch = PinchSelector()
     deleter = LongPinchDeleter(hold_seconds=1.2)
-    chord_waves = {chord: make_chord(chord.frequencies) for chord in menu.chords}
+    chord_waves = {chord: octave_waves(chord) for chord in menu.chords}
     strum = StrumDetector()
+    stroke_octave = -1
     last_volume = 0.0
 
     try:
@@ -247,7 +262,7 @@ def main():
                     editing = True
                     added = menu.activate(button)
                     if added is not None:
-                        chord_waves[added] = make_chord(added.frequencies)
+                        chord_waves[added] = octave_waves(added)
 
             # Pair each sector with the ratio from that same hand. Ambiguous
             # two-hand input in the donut cancels instead of switching owners.
@@ -269,15 +284,18 @@ def main():
                     sd.stop()
                     editing = True
 
-            hover, sy = -1, None
+            hover, sy, octave = -1, None, None
             if sheet.valid and not editing and deleter.target is None:
                 hover = donut_sector(hands, W, H, sheet, len(menu.chords))
-                sy = strum_y(hands, W, H, sheet)
+                sy, octave = strum_position(hands, W, H, sheet)
+            # Keep the octave chosen at stroke onset, including a fast exit.
+            if strum.attack_start is None and octave is not None:
+                stroke_octave = octave
             volume = strum.update(sy, time.monotonic())
             if (
                 volume is not None and hover >= 0
             ):  # a stroke while a chord is held -> play it at that volume
-                sd.play(chord_waves[menu.chords[hover]] * volume, SAMPLE_RATE)
+                sd.play(chord_waves[menu.chords[hover]][stroke_octave] * volume, SAMPLE_RATE)
                 last_volume = volume
 
             if sheet.valid:

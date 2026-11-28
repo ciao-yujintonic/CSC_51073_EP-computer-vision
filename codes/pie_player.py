@@ -104,7 +104,9 @@ class StrumDetector:
     ATTACK_WINDOW = 0.06
     MAX_SAMPLE_GAP = 0.2
 
-    def __init__(self):
+    def __init__(self, min_travel=0.08):
+        self.min_travel = min_travel
+        self.attack_origin = None
         self.prev_y = None
         self.prev_t = None
         self.armed = True
@@ -113,6 +115,11 @@ class StrumDetector:
         self.last_speed = 0.0
 
     def _finish_attack(self):
+        # Net displacement, not accumulated path length: vibration must not
+        # become a stroke simply by oscillating for long enough.
+        if abs(self.prev_y - self.attack_origin) < self.min_travel:
+            self.attack_start = None
+            return None
         self.last_speed = self.peak_speed
         level = np.clip((self.peak_speed - V_MIN) / (V_MAX - V_MIN), 0.0, 1.0)
         # Even decibel steps: -20 dB for the softest stroke, 0 dB for the hardest.
@@ -135,16 +142,22 @@ class StrumDetector:
             self.armed = True
             return None
 
+        previous_y = self.prev_y
         speed = abs(y - self.prev_y) / (t - self.prev_t)
         self.prev_y, self.prev_t = y, t
         if self.attack_start is not None:
             self.peak_speed = max(self.peak_speed, speed)
-            if t - self.attack_start >= self.ATTACK_WINDOW:
+            elapsed = t - self.attack_start
+            if elapsed >= self.ATTACK_WINDOW and abs(y - self.attack_origin) >= self.min_travel:
                 return self._finish_attack()
+            if elapsed >= 0.25 or speed < V_MIN * 0.5:
+                self.attack_start = None
+                self.armed = speed < V_MIN * 0.5
         elif speed < V_MIN * 0.5:
             self.armed = True
         elif speed >= V_MIN and self.armed:
             self.attack_start = t
+            self.attack_origin = previous_y
             self.peak_speed = speed
             self.armed = False
         return None
