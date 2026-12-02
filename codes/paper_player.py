@@ -7,7 +7,13 @@ from pathlib import Path
 from mediapipe.tasks.python.vision.hand_landmarker import HandLandmark
 
 import layout as L
-from chord_menu import ChordMenu, PinchSelector, LongPinchDeleter, PINCH_CLOSE, pinch_ratio
+from chord_menu import (
+    ChordMenu,
+    PinchSelector,
+    LongPinchDeleter,
+    PINCH_CLOSE,
+    pinch_ratio,
+)
 from detect_markers import create_detector, detect, open_camera
 from paper_markers import SheetTracker
 from pie_player import SAMPLE_RATE, make_chord, sector_at, StrumDetector
@@ -109,22 +115,23 @@ def draw_chord_menu(frame, sheet, menu, samples):
             cv2.LINE_AA,
         )
 
-    cv2.fillPoly(frame, [poly(sheet, corners(L.MENU_RECT))], (245, 245, 245))
     label("ROOT / TYPE - release between pinches", (32, 28, 264, 39))
     label(menu.message, (106, 71, 264, 83))
     for button in menu.buttons():
         hovering = any(button.contains(point) for point, _ in samples)
-        color = (170, 230, 170) if button.selected else (238, 238, 238)
         polygon = poly(sheet, corners(button.rect))
-        cv2.fillPoly(frame, [polygon], color)
+        if button.selected:
+            blend_fill(frame, polygon, GREEN)
         cv2.polylines(
-            frame, [polygon], True, GREEN if hovering else INK, 2 if hovering else 1
+            frame, [polygon], True, INK, 2 if button.selected or hovering else 1
         )
         label(button.label, button.rect)
     for point, ratio in samples:
         if menu.hit(point) is not None:
             pixel = tuple(sheet.to_image([point])[0].astype(int))
-            cv2.circle(frame, pixel, 6, (0, 140, 255) if ratio <= PINCH_CLOSE else GREEN, 2)
+            cv2.circle(
+                frame, pixel, 6, (0, 140, 255) if ratio <= PINCH_CLOSE else GREEN, 2
+            )
 
 
 def rect_corners():  # strum zone corners in paper mm: TL, TR, BR, BL
@@ -140,14 +147,21 @@ def draw_strum(
     if active:
         blend_fill(frame, poly(zone, corners), GREEN, 0.2)
     cv2.polylines(frame, [poly(zone, corners)], True, INK, 2)
-    divider = poly(zone, [
-        (L.RECT_C[0], L.RECT_C[1] - L.RECT_H / 2),
-        (L.RECT_C[0], L.RECT_C[1] + L.RECT_H / 2),
-    ])
+    divider = poly(
+        zone,
+        [
+            (L.RECT_C[0], L.RECT_C[1] - L.RECT_H / 2),
+            (L.RECT_C[0], L.RECT_C[1] + L.RECT_H / 2),
+        ],
+    )
     cv2.line(frame, tuple(divider[0]), tuple(divider[1]), INK, 2)
     for offset, label in [(-L.RECT_W / 2 + 3, "STRUM -1 OCT"), (3, "STRUM ORIGINAL")]:
-        position = poly(zone, [(L.RECT_C[0] + offset, L.RECT_C[1] - L.RECT_H / 2 + 8)])[0]
-        cv2.putText(frame, label, tuple(position), cv2.FONT_HERSHEY_SIMPLEX, 0.5, INK, 1)
+        position = poly(zone, [(L.RECT_C[0] + offset, L.RECT_C[1] - L.RECT_H / 2 + 8)])[
+            0
+        ]
+        cv2.putText(
+            frame, label, tuple(position), cv2.FONT_HERSHEY_SIMPLEX, 0.5, INK, 1
+        )
     (x0, y0), (x1, y1) = corners[0], corners[2]
     top = (
         y1 - 2 - volume * (L.RECT_H - 4)
@@ -192,8 +206,10 @@ def strum_at(point):
 
 
 def octave_waves(chord):
-    return {octave: make_chord(tuple(f * 2 ** octave for f in chord.frequencies))
-            for octave in (-1, 0)}
+    return {
+        octave: make_chord(tuple(f * 2**octave for f in chord.frequencies))
+        for octave in (-1, 0)
+    }
 
 
 # ============================================================
@@ -251,10 +267,13 @@ def main():
                 ]
             # Only menu hands participate in menu release/click detection.
             # A pinched playing hand must not block the selecting hand.
-            click = pinch.update([
-                (point, ratio) for point, ratio in samples
-                if menu.hit(point) is not None
-            ])
+            click = pinch.update(
+                [
+                    (point, ratio)
+                    for point, ratio in samples
+                    if menu.hit(point) is not None
+                ]
+            )
             editing = False
             if click is not None:
                 button = menu.hit(click)
@@ -270,8 +289,11 @@ def main():
             if not editing and menu.chords:
                 for point, ratio in samples:
                     sector = sector_at(
-                        point, L.DONUT_C, L.OUTER_R * L.INNER_RATIO,
-                        L.OUTER_R, len(menu.chords),
+                        point,
+                        L.DONUT_C,
+                        L.OUTER_R * L.INNER_RATIO,
+                        L.OUTER_R,
+                        len(menu.chords),
                     )
                     if sector >= 0:
                         donut_samples.append((sector, ratio))
@@ -295,7 +317,9 @@ def main():
             if (
                 volume is not None and hover >= 0
             ):  # a stroke while a chord is held -> play it at that volume
-                sd.play(chord_waves[menu.chords[hover]][stroke_octave] * volume, SAMPLE_RATE)
+                sd.play(
+                    chord_waves[menu.chords[hover]][stroke_octave] * volume, SAMPLE_RATE
+                )
                 last_volume = volume
 
             if sheet.valid:
