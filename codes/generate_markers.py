@@ -26,7 +26,7 @@ def main():
         x0, y0 = px(cx - L.MARKER / 2), px(cy - L.MARKER / 2)
         sheet[y0:y0 + side, x0:x0 + side] = img
 
-    # 2) optional guides (gray, thin) + a 50 mm bar to check the printed scale
+    # 2) optional guides (gray, thin)
     if DRAW_GUIDES:
         gray, t = 150, 3
         mx0, my0, mx1, my1 = L.MENU_RECT
@@ -44,8 +44,6 @@ def main():
         for x, label in [(x0, "STRUM -1 OCT"), (mid, "STRUM ORIGINAL")]:
             cv2.putText(sheet, label, (x + px(3), y0 + px(8)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, gray, 2)
-    cv2.line(sheet, (px(153), px(178)), (px(203), px(178)), 0, 3)
-    cv2.putText(sheet, "50 mm", (px(173), px(183)), cv2.FONT_HERSHEY_SIMPLEX, 1.0, 0, 2)
 
     # 3) save: PNG for checking, PDF with the exact A4 size for printing
     OUT_DIR.mkdir(exist_ok=True)
